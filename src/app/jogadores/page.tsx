@@ -73,20 +73,18 @@ export default function JogadoresPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold text-slate-900">Jogadores</h1>
+      <h1 className="font-display text-2xl font-extrabold text-ink sm:text-3xl">Jogadores</h1>
 
       {erro && (
-        <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-          {erro}
-        </p>
+        <p className="rounded-xl bg-sun-soft px-3 py-2 text-sm font-medium text-sun-deep">{erro}</p>
       )}
 
       <PlayerForm onSubmit={adicionar} />
 
       {carregando ? (
-        <p className="text-slate-500">Carregando...</p>
+        <p className="text-ink-soft">Carregando...</p>
       ) : players.length === 0 ? (
-        <p className="text-slate-500">Nenhum jogador cadastrado ainda.</p>
+        <p className="text-ink-soft">Nenhum jogador cadastrado ainda.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {players.map((p) =>
@@ -99,7 +97,7 @@ export default function JogadoresPage() {
                 />
                 <button
                   onClick={() => setEditando(null)}
-                  className="mt-2 text-sm text-slate-500 hover:underline"
+                  className="mt-2 text-sm text-ink-soft hover:underline"
                 >
                   Cancelar
                 </button>
@@ -107,20 +105,31 @@ export default function JogadoresPage() {
             ) : (
               <li
                 key={p.id}
-                className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sand-line bg-surface p-4 shadow-[0_10px_28px_-20px_rgba(23,48,46,0.35)]"
               >
-                <div>
-                  <p className="font-semibold text-slate-900">{p.nome}</p>
-                  <p className="text-sm text-slate-500">
-                    Ataque {p.ataque} · Levantamento {p.levantamento} · Recepção {p.recepcao} ·{" "}
-                    <span className="font-medium text-slate-700">Nota {notaGeral(p).toFixed(1)}</span>
-                  </p>
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sea-soft font-display text-base font-extrabold tabular-nums text-sea-deep"
+                    aria-hidden="true"
+                  >
+                    {notaGeral(p).toFixed(1)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-display font-bold text-ink">{p.nome}</p>
+                    <p className="text-sm text-ink-soft">
+                      Ataque {p.ataque} · Levantamento {p.levantamento} · Recepção {p.recepcao}
+                    </p>
+                    <p className="sr-only">Nota geral {notaGeral(p).toFixed(1)}</p>
+                  </div>
                 </div>
-                <div className="flex gap-3 text-sm">
-                  <button onClick={() => setEditando(p.id)} className="text-sky-600 hover:underline">
+                <div className="flex shrink-0 gap-4 text-sm font-medium">
+                  <button onClick={() => setEditando(p.id)} className="text-sea hover:underline">
                     Editar
                   </button>
-                  <button onClick={() => remover(p.id)} className="text-red-600 hover:underline">
+                  <button
+                    onClick={() => remover(p.id)}
+                    className="text-ink-soft transition-colors hover:text-red-600"
+                  >
                     Excluir
                   </button>
                 </div>
