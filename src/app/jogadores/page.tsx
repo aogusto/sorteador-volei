@@ -24,7 +24,20 @@ export default function JogadoresPage() {
   }
 
   useEffect(() => {
-    recarregar();
+    let ativo = true;
+    getPlayers()
+      .then((ps) => {
+        if (ativo) setPlayers(ps);
+      })
+      .catch(() => {
+        if (ativo) setErro("Falha ao carregar jogadores");
+      })
+      .finally(() => {
+        if (ativo) setCarregando(false);
+      });
+    return () => {
+      ativo = false;
+    };
   }, []);
 
   async function adicionar(data: NovoPlayer) {
