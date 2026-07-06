@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Player, Draw } from "@/lib/types";
 import { getPlayers, getSorteios, criarSorteio } from "@/lib/api";
 import { TimeCard } from "@/components/TimeCard";
@@ -98,6 +98,23 @@ export default function HomePage() {
   const [erro, setErro] = useState<string | null>(null);
   const [sorteioNovo, setSorteioNovo] = useState(false);
   const latestIdRef = useRef<string | null>(null);
+  const reqGen = useRef(0);
+
+  const atualizar = useCallback(async (marcarNovo: boolean) => {
+    const gen = ++reqGen.current;
+    let ds: Draw[];
+    try {
+      ds = await getSorteios();
+    } catch {
+      return;
+    }
+    if (gen !== reqGen.current) return; // superada por uma requisição mais nova
+    const novoId = ds[0]?.id ?? null;
+    const mudou = novoId !== latestIdRef.current;
+    latestIdRef.current = novoId;
+    setDraws(ds);
+    if (marcarNovo && mudou) setSorteioNovo(true);
+  }, []);
 
   useEffect(() => {
     async function carregar() {
@@ -118,22 +135,19 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(async () => {
+    const timer = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
-      try {
-        const ds = await getSorteios();
-        const novoId = ds[0]?.id ?? null;
-        if (novoId !== latestIdRef.current) {
-          latestIdRef.current = novoId;
-          setDraws(ds);
-          setSorteioNovo(true);
-        }
-      } catch {
-        // silencioso: tenta de novo no próximo ciclo
-      }
+      atualizar(true);
     }, POLL_MS);
-    return () => clearInterval(timer);
-  }, []);
+    function aoVoltar() {
+      if (!document.hidden) atualizar(true);
+    }
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", aoVoltar);
+    };
+  }, [atualizar]);
 
   useEffect(() => {
     if (!sorteioNovo) return;
@@ -159,9 +173,7 @@ export default function HomePage() {
     setSorteando(true);
     try {
       await criarSorteio({ tamanhoTime, jogadorIds: [...presentes] });
-      const ds = await getSorteios();
-      latestIdRef.current = ds[0]?.id ?? null;
-      setDraws(ds);
+      await atualizar(false);
       setSorteioNovo(false);
     } catch {
       setErro("Não foi possível sortear. Confira se há gente suficiente e tente de novo.");
@@ -172,7 +184,7 @@ export default function HomePage() {
 
   const qtdPresentes = presentes.size;
   const podeJogar = players.length > 0;
-  const atual = draws[0] ?? null;
+  const atual = draws[0] && ehHoje(draws[0].createdAt) ? draws[0] : null;
   const historicoHoje = draws.filter((d, i) => i > 0 && ehHoje(d.createdAt));
 
   return (
