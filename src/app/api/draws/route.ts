@@ -19,9 +19,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: parsed.error.issues }, { status: 400 });
   }
 
-  const jogadores = await prisma.player.findMany({
-    where: { id: { in: parsed.data.jogadorIds } },
-  });
+  const ids = [...new Set(parsed.data.jogadorIds)];
+  const jogadores = await prisma.player.findMany({ where: { id: { in: ids } } });
+  if (jogadores.length !== ids.length) {
+    return NextResponse.json(
+      { error: "Alguns jogadores não existem mais. Atualize a página e tente de novo." },
+      { status: 400 },
+    );
+  }
 
   let resultado;
   try {
