@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { sortearTimes, type JogadorNotas } from "./sortear";
+import { notaGeral } from "./jogador";
 import { mulberry32 } from "./rng";
 
 function jogador(id: string, ataque: number, levantamento: number, recepcao: number): JogadorNotas {
@@ -67,5 +68,17 @@ describe("sortearTimes", () => {
     const b = sortearTimes(grupo8(), 2, mulberry32(123));
     expect(idsDe(a)).toEqual(idsDe(b));
     expect(a.espalhamento).toEqual(b.espalhamento);
+  });
+});
+
+describe("notaGeral", () => {
+  it("faz a média das 3 habilidades com valores heterogêneos", () => {
+    // (5 + 3 + 1) / 3 = 3 — falharia se derrubasse um termo ou dividisse por 2.
+    expect(notaGeral({ ataque: 5, levantamento: 3, recepcao: 1 })).toBe(3);
+  });
+
+  it("produz média fracionária quando não divide exato", () => {
+    // (5 + 4 + 4) / 3 = 4.333...
+    expect(notaGeral({ ataque: 5, levantamento: 4, recepcao: 4 })).toBeCloseTo(4.333, 3);
   });
 });
