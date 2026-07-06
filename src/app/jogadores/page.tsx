@@ -10,10 +10,17 @@ export default function JogadoresPage() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [editando, setEditando] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
 
   async function recarregar() {
-    setPlayers(await getPlayers());
-    setCarregando(false);
+    try {
+      setPlayers(await getPlayers());
+      setErro(null);
+    } catch {
+      setErro("Falha ao carregar jogadores");
+    } finally {
+      setCarregando(false);
+    }
   }
 
   useEffect(() => {
@@ -21,24 +28,45 @@ export default function JogadoresPage() {
   }, []);
 
   async function adicionar(data: NovoPlayer) {
-    await createPlayer(data);
-    await recarregar();
+    try {
+      await createPlayer(data);
+      setErro(null);
+      await recarregar();
+    } catch {
+      setErro("Não foi possível salvar o jogador. Tente de novo.");
+    }
   }
 
   async function salvarEdicao(id: string, data: NovoPlayer) {
-    await updatePlayer(id, data);
-    setEditando(null);
-    await recarregar();
+    try {
+      await updatePlayer(id, data);
+      setEditando(null);
+      setErro(null);
+      await recarregar();
+    } catch {
+      setErro("Não foi possível salvar as alterações. Tente de novo.");
+    }
   }
 
   async function remover(id: string) {
-    await deletePlayer(id);
-    await recarregar();
+    try {
+      await deletePlayer(id);
+      setErro(null);
+      await recarregar();
+    } catch {
+      setErro("Não foi possível excluir o jogador. Tente de novo.");
+    }
   }
 
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold text-slate-900">Jogadores</h1>
+
+      {erro && (
+        <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+          {erro}
+        </p>
+      )}
 
       <PlayerForm onSubmit={adicionar} />
 
