@@ -8,3 +8,12 @@ export interface Player {
 }
 
 export type NovoPlayer = Omit<Player, "id" | "createdAt">;
+
+import type { ResultadoSorteio } from "./sortear";
+
+export interface Draw {
+  id: string;
+  createdAt: string;
+  tamanhoTime: number;
+  resultado: ResultadoSorteio;
+}

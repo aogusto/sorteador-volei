@@ -1,4 +1,4 @@
-import type { Player, NovoPlayer } from "./types";
+import type { Player, NovoPlayer, Draw } from "./types";
 
 async function ok<T>(res: Response): Promise<T> {
   if (!res.ok) throw new Error(`Erro ${res.status}`);
@@ -28,4 +28,16 @@ export function updatePlayer(id: string, data: NovoPlayer): Promise<Player> {
 export async function deletePlayer(id: string): Promise<void> {
   const res = await fetch(`/api/players/${id}`, { method: "DELETE" });
   if (!res.ok) throw new Error(`Erro ${res.status}`);
+}
+
+export function getSorteios(): Promise<Draw[]> {
+  return fetch("/api/draws", { cache: "no-store" }).then((r) => ok<Draw[]>(r));
+}
+
+export function criarSorteio(data: { tamanhoTime: number; jogadorIds: string[] }): Promise<Draw> {
+  return fetch("/api/draws", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(data),
+  }).then((r) => ok<Draw>(r));
 }

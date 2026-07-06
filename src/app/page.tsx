@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { Player } from "@/lib/types";
-import { getPlayers } from "@/lib/api";
-import { sortearTimes, type ResultadoSorteio } from "@/lib/sortear";
+import { useEffect, useRef, useState } from "react";
+import type { Player, Draw } from "@/lib/types";
+import { getPlayers, getSorteios, criarSorteio } from "@/lib/api";
 import { TimeCard } from "@/components/TimeCard";
 
 const TAMANHOS_TIME = [
@@ -11,35 +10,136 @@ const TAMANHOS_TIME = [
   { v: 3, label: "Trios" },
 ];
 
+const POLL_MS = 5000;
+
 function equilibrioLabel(espalhamento: number): string {
   if (espalhamento <= 0.5) return "Equilíbrio perfeito";
   if (espalhamento <= 1.2) return "Bem equilibrado";
   return "Equilíbrio ok";
 }
 
+function ehHoje(iso: string): boolean {
+  const d = new Date(iso);
+  const hoje = new Date();
+  return (
+    d.getFullYear() === hoje.getFullYear() &&
+    d.getMonth() === hoje.getMonth() &&
+    d.getDate() === hoje.getDate()
+  );
+}
+
+function horaLocal(iso: string): string {
+  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function Placar({ resultado }: { resultado: Draw["resultado"] }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="rounded-2xl border border-sand-line bg-surface p-4 shadow-[0_10px_28px_-20px_rgba(23,48,46,0.35)]">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <span className="font-display text-sm font-bold uppercase tracking-wide text-ink">
+            Equilíbrio
+          </span>
+          <span className="text-xs text-ink-soft">
+            diferença {resultado.espalhamento.toFixed(1)} pts
+          </span>
+        </div>
+        <div
+          className="h-2.5 w-full overflow-hidden rounded-full bg-sand-line"
+          role="img"
+          aria-label={`${equilibrioLabel(resultado.espalhamento)}, diferença ${resultado.espalhamento.toFixed(1)} pontos`}
+        >
+          <div
+            className="h-full rounded-full bg-linear-to-r from-sea to-sun transition-[width] duration-700 ease-out"
+            style={{ width: `${Math.max(8, 100 - resultado.espalhamento * 22)}%` }}
+          />
+        </div>
+        <p className="mt-2 text-sm font-medium text-ink-soft">
+          {equilibrioLabel(resultado.espalhamento)}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {resultado.times.map((t, i) => (
+          <div key={i} className="animate-rise-in" style={{ animationDelay: `${i * 90}ms` }}>
+            <TimeCard titulo={`Time ${i + 1}`} jogadores={t.jogadores} mediaNota={t.mediaNota} />
+          </div>
+        ))}
+      </div>
+
+      {resultado.reservas.length > 0 && (
+        <div className="rounded-2xl border border-dashed border-sand-line bg-surface-warm p-4">
+          <h3 className="mb-2 font-display text-sm font-bold uppercase tracking-wide text-ink-soft">
+            Reservas · rodízio
+          </h3>
+          <ul className="flex flex-wrap gap-2">
+            {resultado.reservas.map((r) => (
+              <li
+                key={r.id}
+                className="rounded-full border border-sand-line bg-surface px-3 py-1 text-sm text-ink-soft"
+              >
+                {r.nome}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function HomePage() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [presentes, setPresentes] = useState<Set<string>>(new Set());
   const [tamanhoTime, setTamanhoTime] = useState(2);
-  const [resultado, setResultado] = useState<ResultadoSorteio | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const [draws, setDraws] = useState<Draw[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const [sorteando, setSorteando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [sorteioNovo, setSorteioNovo] = useState(false);
+  const latestIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     async function carregar() {
       try {
-        const ps = await getPlayers();
+        const [ps, ds] = await Promise.all([getPlayers(), getSorteios()]);
         setPlayers(ps);
         setPresentes(new Set(ps.map((p) => p.id)));
+        setDraws(ds);
+        latestIdRef.current = ds[0]?.id ?? null;
         setErro(null);
       } catch {
-        setErro("Falha ao carregar jogadores");
+        setErro("Falha ao carregar os dados");
       } finally {
         setCarregando(false);
       }
     }
     carregar();
   }, []);
+
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      try {
+        const ds = await getSorteios();
+        const novoId = ds[0]?.id ?? null;
+        if (novoId !== latestIdRef.current) {
+          latestIdRef.current = novoId;
+          setDraws(ds);
+          setSorteioNovo(true);
+        }
+      } catch {
+        // silencioso: tenta de novo no próximo ciclo
+      }
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!sorteioNovo) return;
+    const t = setTimeout(() => setSorteioNovo(false), 4000);
+    return () => clearTimeout(t);
+  }, [sorteioNovo]);
 
   function togglePresente(id: string) {
     setPresentes((prev) => {
@@ -54,19 +154,26 @@ export default function HomePage() {
     setPresentes(marcar ? new Set(players.map((p) => p.id)) : new Set());
   }
 
-  function sortear() {
+  async function sortear() {
     setErro(null);
-    const selecionados = players.filter((p) => presentes.has(p.id));
+    setSorteando(true);
     try {
-      setResultado(sortearTimes(selecionados, tamanhoTime));
-    } catch (e) {
-      setResultado(null);
-      setErro(e instanceof Error ? e.message : "Erro ao sortear");
+      await criarSorteio({ tamanhoTime, jogadorIds: [...presentes] });
+      const ds = await getSorteios();
+      latestIdRef.current = ds[0]?.id ?? null;
+      setDraws(ds);
+      setSorteioNovo(false);
+    } catch {
+      setErro("Não foi possível sortear. Confira se há gente suficiente e tente de novo.");
+    } finally {
+      setSorteando(false);
     }
   }
 
   const qtdPresentes = presentes.size;
   const podeJogar = players.length > 0;
+  const atual = draws[0] ?? null;
+  const historicoHoje = draws.filter((d, i) => i > 0 && ehHoje(d.createdAt));
 
   return (
     <div className="flex flex-col gap-6">
@@ -75,7 +182,8 @@ export default function HomePage() {
           Bora sortear os times
         </h1>
         <p className="mt-1 text-ink-soft">
-          Marque quem chegou, escolha duplas ou trios e deixe o sorteio equilibrar tudo.
+          Marque quem chegou, escolha duplas ou trios e deixe o sorteio equilibrar tudo. O resultado
+          fica salvo pra todo mundo ver.
         </p>
 
         {podeJogar && (
@@ -103,10 +211,10 @@ export default function HomePage() {
 
             <button
               onClick={sortear}
-              disabled={qtdPresentes < tamanhoTime}
+              disabled={qtdPresentes < tamanhoTime || sorteando}
               className="rounded-xl bg-sun px-6 py-4 font-display text-lg font-extrabold text-white shadow-[0_14px_28px_-10px_rgba(232,85,31,0.65)] transition-colors hover:bg-sun-deep disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sun focus-visible:ring-offset-2"
             >
-              {resultado ? "Sortear de novo" : "Sortear"}
+              {sorteando ? "Sorteando..." : atual ? "Sortear de novo" : "Sortear"}
             </button>
           </div>
         )}
@@ -163,57 +271,41 @@ export default function HomePage() {
             </ul>
           </div>
 
-          {resultado && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-2xl border border-sand-line bg-surface p-4 shadow-[0_10px_28px_-20px_rgba(23,48,46,0.35)]">
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <span className="font-display text-sm font-bold uppercase tracking-wide text-ink">
-                    Equilíbrio
-                  </span>
-                  <span className="text-xs text-ink-soft">
-                    diferença {resultado.espalhamento.toFixed(1)} pts
-                  </span>
-                </div>
-                <div
-                  className="h-2.5 w-full overflow-hidden rounded-full bg-sand-line"
-                  role="img"
-                  aria-label={`${equilibrioLabel(resultado.espalhamento)}, diferença ${resultado.espalhamento.toFixed(1)} pontos`}
+          {sorteioNovo && (
+            <p className="rounded-xl bg-sea-soft px-3 py-2 text-sm font-semibold text-sea-deep">
+              Sorteio novo! ✨
+            </p>
+          )}
+
+          {atual ? (
+            <Placar resultado={atual.resultado} />
+          ) : (
+            <p className="text-ink-soft">
+              Nenhum sorteio ainda hoje. Marque os presentes e toque em <span className="font-semibold text-ink">Sortear</span>.
+            </p>
+          )}
+
+          {historicoHoje.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h2 className="font-display text-sm font-bold uppercase tracking-wide text-ink-soft">
+                Histórico de hoje
+              </h2>
+              {historicoHoje.map((d) => (
+                <details
+                  key={d.id}
+                  className="rounded-2xl border border-sand-line bg-surface-warm px-4 py-3"
                 >
-                  <div
-                    className="h-full rounded-full bg-linear-to-r from-sea to-sun transition-[width] duration-700 ease-out"
-                    style={{ width: `${Math.max(8, 100 - resultado.espalhamento * 22)}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-sm font-medium text-ink-soft">
-                  {equilibrioLabel(resultado.espalhamento)}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {resultado.times.map((t, i) => (
-                  <div key={i} className="animate-rise-in" style={{ animationDelay: `${i * 90}ms` }}>
-                    <TimeCard titulo={`Time ${i + 1}`} jogadores={t.jogadores} mediaNota={t.mediaNota} />
+                  <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm text-ink">
+                    <span className="font-display font-semibold tabular-nums">{horaLocal(d.createdAt)}</span>
+                    <span className="text-ink-soft">
+                      {d.tamanhoTime === 2 ? "Duplas" : "Trios"} · {d.resultado.times.length} times
+                    </span>
+                  </summary>
+                  <div className="mt-3">
+                    <Placar resultado={d.resultado} />
                   </div>
-                ))}
-              </div>
-
-              {resultado.reservas.length > 0 && (
-                <div className="rounded-2xl border border-dashed border-sand-line bg-surface-warm p-4">
-                  <h3 className="mb-2 font-display text-sm font-bold uppercase tracking-wide text-ink-soft">
-                    Reservas · rodízio
-                  </h3>
-                  <ul className="flex flex-wrap gap-2">
-                    {resultado.reservas.map((r) => (
-                      <li
-                        key={r.id}
-                        className="rounded-full border border-sand-line bg-surface px-3 py-1 text-sm text-ink-soft"
-                      >
-                        {r.nome}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+                </details>
+              ))}
             </div>
           )}
         </>
