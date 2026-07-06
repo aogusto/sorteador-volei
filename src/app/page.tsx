@@ -60,6 +60,8 @@ export default function HomePage() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold text-slate-900">Sortear times</h1>
 
+      {erro && <p className="text-red-600">{erro}</p>}
+
       <div className="flex items-center gap-2">
         <span className="text-sm font-medium text-slate-700">Tamanho do time:</span>
         {[
@@ -82,9 +84,11 @@ export default function HomePage() {
       {carregando ? (
         <p className="text-slate-500">Carregando...</p>
       ) : players.length === 0 ? (
-        <p className="text-slate-500">
-          Cadastre jogadores na aba <span className="font-semibold">Jogadores</span> primeiro.
-        </p>
+        !erro && (
+          <p className="text-slate-500">
+            Cadastre jogadores na aba <span className="font-semibold">Jogadores</span> primeiro.
+          </p>
+        )
       ) : (
         <>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -125,8 +129,6 @@ export default function HomePage() {
           >
             {resultado ? "Sortear de novo" : "Sortear"}
           </button>
-
-          {erro && <p className="text-red-600">{erro}</p>}
 
           {resultado && (
             <div className="flex flex-col gap-4">
