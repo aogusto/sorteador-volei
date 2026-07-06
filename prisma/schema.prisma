@@ -15,3 +15,10 @@ model Player {
   recepcao     Int
   createdAt    DateTime @default(now())
 }
+
+model Draw {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  tamanhoTime Int
+  resultado   Json
+}
