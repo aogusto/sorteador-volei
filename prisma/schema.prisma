@@ -1,0 +1,17 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Player {
+  id           String   @id @default(cuid())
+  nome         String
+  ataque       Int
+  levantamento Int
+  recepcao     Int
+  createdAt    DateTime @default(now())
+}
