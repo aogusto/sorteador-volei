@@ -1,0 +1,12 @@
+import { z } from "zod";
+
+const nota = z.number().int().min(1).max(5);
+
+export const playerInput = z.object({
+  nome: z.string().trim().min(1, "Nome é obrigatório"),
+  ataque: nota,
+  levantamento: nota,
+  recepcao: nota,
+});
+
+export type PlayerInput = z.infer<typeof playerInput>;
