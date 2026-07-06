@@ -1,65 +1,152 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import type { Player } from "@/lib/types";
+import { getPlayers } from "@/lib/api";
+import { sortearTimes, type ResultadoSorteio } from "@/lib/sortear";
+import { TimeCard } from "@/components/TimeCard";
+
+export default function HomePage() {
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [presentes, setPresentes] = useState<Set<string>>(new Set());
+  const [tamanhoTime, setTamanhoTime] = useState(2);
+  const [resultado, setResultado] = useState<ResultadoSorteio | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(true);
+
+  useEffect(() => {
+    async function carregar() {
+      try {
+        const ps = await getPlayers();
+        setPlayers(ps);
+        setPresentes(new Set(ps.map((p) => p.id)));
+        setErro(null);
+      } catch {
+        setErro("Falha ao carregar jogadores");
+      } finally {
+        setCarregando(false);
+      }
+    }
+    carregar();
+  }, []);
+
+  function togglePresente(id: string) {
+    setPresentes((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function marcarTodos(marcar: boolean) {
+    setPresentes(marcar ? new Set(players.map((p) => p.id)) : new Set());
+  }
+
+  function sortear() {
+    setErro(null);
+    const selecionados = players.filter((p) => presentes.has(p.id));
+    try {
+      setResultado(sortearTimes(selecionados, tamanhoTime));
+    } catch (e) {
+      setResultado(null);
+      setErro(e instanceof Error ? e.message : "Erro ao sortear");
+    }
+  }
+
+  const qtdPresentes = presentes.size;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-bold text-slate-900">Sortear times</h1>
+
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-medium text-slate-700">Tamanho do time:</span>
+        {[
+          { v: 2, label: "Duplas" },
+          { v: 3, label: "Trios" },
+        ].map(({ v, label }) => (
+          <button
+            key={v}
+            onClick={() => setTamanhoTime(v)}
+            className={
+              "rounded-md px-3 py-1.5 text-sm font-semibold transition " +
+              (tamanhoTime === v ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200")
+            }
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {carregando ? (
+        <p className="text-slate-500">Carregando...</p>
+      ) : players.length === 0 ? (
+        <p className="text-slate-500">
+          Cadastre jogadores na aba <span className="font-semibold">Jogadores</span> primeiro.
+        </p>
+      ) : (
+        <>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-700">
+                Presentes: {qtdPresentes}/{players.length}
+              </span>
+              <div className="flex gap-3 text-sm">
+                <button onClick={() => marcarTodos(true)} className="text-sky-600 hover:underline">
+                  Todos
+                </button>
+                <button onClick={() => marcarTodos(false)} className="text-slate-500 hover:underline">
+                  Nenhum
+                </button>
+              </div>
+            </div>
+            <ul className="flex flex-col gap-1">
+              {players.map((p) => (
+                <li key={p.id}>
+                  <label className="flex cursor-pointer items-center gap-2 py-1 text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={presentes.has(p.id)}
+                      onChange={() => togglePresente(p.id)}
+                      className="h-4 w-4 accent-sky-600"
+                    />
+                    {p.nome}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <button
+            onClick={sortear}
+            disabled={qtdPresentes < tamanhoTime}
+            className="rounded-md bg-sky-600 px-4 py-3 text-lg font-bold text-white transition hover:bg-sky-700 disabled:opacity-50"
           >
-            Documentation
-          </a>
-        </div>
-      </main>
+            {resultado ? "Sortear de novo" : "Sortear"}
+          </button>
+
+          {erro && <p className="text-red-600">{erro}</p>}
+
+          {resultado && (
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {resultado.times.map((t, i) => (
+                  <TimeCard key={i} titulo={`Time ${i + 1}`} jogadores={t.jogadores} mediaNota={t.mediaNota} />
+                ))}
+              </div>
+              {resultado.reservas.length > 0 && (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white p-4">
+                  <h3 className="mb-1 font-bold text-slate-700">Reservas (rodízio)</h3>
+                  <p className="text-sm text-slate-600">
+                    {resultado.reservas.map((r) => r.nome).join(", ")}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
