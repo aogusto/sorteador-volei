@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sorteador de Duplas — Vôlei de Areia
 
-## Getting Started
+Cadastre jogadores (ataque, levantamento, recepção — notas de 1 a 5) e sorteie
+times equilibrados (duplas ou trios) pelo nível.
 
-First, run the development server:
+## Rodar localmente
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. `pnpm install`
+2. Tenha um Postgres disponível (um Neon gratuito em [neon.tech](https://neon.tech)
+   ou uma instância local).
+3. Copie `.env.example` para `.env` e preencha `DATABASE_URL`. Localmente essa
+   variável já é suficiente (não precisa de `DIRECT_URL`).
+4. `pnpm prisma migrate dev` (cria a tabela e gera o client).
+5. `pnpm dev` → <http://localhost:3000>
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Testes
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`pnpm test` (algoritmo de sorteio e validação).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Deploy na Vercel
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Suba o repositório no GitHub.
+2. Em [vercel.com](https://vercel.com), importe o repositório.
+3. Crie o banco no [Neon](https://neon.tech) e, em
+   *Settings → Environment Variables*, adicione **duas** variáveis:
+   - `DATABASE_URL` — connection string **pooled** do Neon (host com
+     `-pooler`), usada pela aplicação em runtime.
+   - `DIRECT_URL` — connection string **direta/unpooled** do Neon (sem
+     `-pooler`), usada apenas para rodar as migrações. O Neon recomenda isso
+     porque o lock de sessão do `prisma migrate deploy` não é confiável sobre
+     a conexão pooled (PgBouncer).
+4. Deploy. O script de build roda `prisma generate && prisma migrate deploy`
+   automaticamente antes do `next build`, aplicando as migrações no banco
+   (via `DIRECT_URL`, com fallback para `DATABASE_URL` caso `DIRECT_URL` não
+   esteja definida).
