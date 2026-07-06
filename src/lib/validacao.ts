@@ -10,3 +10,10 @@ export const playerInput = z.object({
 });
 
 export type PlayerInput = z.infer<typeof playerInput>;
+
+export const drawInput = z.object({
+  tamanhoTime: z.number().int().min(2),
+  jogadorIds: z.array(z.string()).min(1),
+});
+
+export type DrawInput = z.infer<typeof drawInput>;

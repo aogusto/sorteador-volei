@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { playerInput } from "./validacao";
+import { playerInput, drawInput } from "./validacao";
 
 describe("playerInput", () => {
   it("aceita entrada válida", () => {
@@ -24,6 +24,28 @@ describe("playerInput", () => {
 
   it("rejeita nome longo demais", () => {
     const r = playerInput.safeParse({ nome: "a".repeat(81), ataque: 3, levantamento: 3, recepcao: 4 });
+    expect(r.success).toBe(false);
+  });
+});
+
+describe("drawInput", () => {
+  it("aceita entrada válida", () => {
+    const r = drawInput.safeParse({ tamanhoTime: 2, jogadorIds: ["a", "b", "c"] });
+    expect(r.success).toBe(true);
+  });
+
+  it("rejeita tamanhoTime menor que 2", () => {
+    const r = drawInput.safeParse({ tamanhoTime: 1, jogadorIds: ["a", "b"] });
+    expect(r.success).toBe(false);
+  });
+
+  it("rejeita tamanhoTime não-inteiro", () => {
+    const r = drawInput.safeParse({ tamanhoTime: 2.5, jogadorIds: ["a", "b"] });
+    expect(r.success).toBe(false);
+  });
+
+  it("rejeita jogadorIds vazio", () => {
+    const r = drawInput.safeParse({ tamanhoTime: 2, jogadorIds: [] });
     expect(r.success).toBe(false);
   });
 });
