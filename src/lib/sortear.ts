@@ -17,6 +17,7 @@ export interface ResultadoSorteio {
 
 const ITER = 2000;
 const EPS = 0.34; // ~1/3 de ponto (granularidade da nota geral)
+const MIN_CANDIDATOS = 10;
 
 /**
  * Sorteia times de `tamanhoTime` jogadores equilibrados pela soma das notas.
@@ -37,28 +38,40 @@ export function sortearTimes(
   }
   const qtdJogando = numTimes * tamanhoTime;
 
-  let melhorEspalhamento = Infinity;
-  const candidatos: ResultadoSorteio[] = [];
+  // Sorteia de forma justa quem fica de reserva (uniforme): todos têm a mesma
+  // chance de sentar, independentemente do nível. Fixado para este sorteio.
+  const embaralhados = embaralhar(jogadores, rng);
+  const jogando = embaralhados.slice(0, qtdJogando);
+  const reservas = embaralhados.slice(qtdJogando);
 
+  // Entre quem joga, busca a divisão em times mais equilibrada.
+  const arranjos: Time[][] = [];
+  const espalhamentos: number[] = [];
+  let melhor = Infinity;
   for (let it = 0; it < ITER; it++) {
-    const ordem = embaralhar(jogadores, rng);
-    const ativos = ordem.slice(0, qtdJogando);
-    const reservas = ordem.slice(qtdJogando);
-
+    const ordem = embaralhar(jogando, rng);
     const times: Time[] = [];
     for (let t = 0; t < numTimes; t++) {
-      const membros = ativos.slice(t * tamanhoTime, (t + 1) * tamanhoTime);
+      const membros = ordem.slice(t * tamanhoTime, (t + 1) * tamanhoTime);
       const somaNota = membros.reduce((s, j) => s + notaGeral(j), 0);
       times.push({ jogadores: membros, somaNota, mediaNota: somaNota / tamanhoTime });
     }
-
     const somas = times.map((t) => t.somaNota);
     const espalhamento = Math.max(...somas) - Math.min(...somas);
-    if (espalhamento < melhorEspalhamento) melhorEspalhamento = espalhamento;
-    candidatos.push({ times, reservas, espalhamento });
+    if (espalhamento < melhor) melhor = espalhamento;
+    arranjos.push(times);
+    espalhamentos.push(espalhamento);
   }
 
-  const bons = candidatos.filter((c) => c.espalhamento <= melhorEspalhamento + EPS);
-  const escolhido = bons[Math.floor(rng() * bons.length)];
-  return escolhido;
+  // Candidatos quase-ótimos; se forem poucos, amplia para os ~10 melhores (variedade).
+  let indices = arranjos.map((_, i) => i).filter((i) => espalhamentos[i] <= melhor + EPS);
+  if (indices.length < MIN_CANDIDATOS) {
+    indices = arranjos
+      .map((_, i) => i)
+      .sort((a, b) => espalhamentos[a] - espalhamentos[b])
+      .slice(0, MIN_CANDIDATOS);
+  }
+
+  const escolhido = indices[Math.floor(rng() * indices.length)];
+  return { times: arranjos[escolhido], reservas, espalhamento: espalhamentos[escolhido] };
 }

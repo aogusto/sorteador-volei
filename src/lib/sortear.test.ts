@@ -69,6 +69,26 @@ describe("sortearTimes", () => {
     expect(idsDe(a)).toEqual(idsDe(b));
     expect(a.espalhamento).toEqual(b.espalhamento);
   });
+
+  it("sorteia reservas de forma justa (rotaciona quem senta, inclusive o mais forte)", () => {
+    const roster: JogadorNotas[] = [
+      jogador("forte", 5, 5, 5),
+      jogador("a", 3, 3, 3),
+      jogador("b", 3, 3, 3),
+      jogador("c", 3, 3, 3),
+      jogador("d", 3, 3, 3),
+    ]; // 5 jogadores, duplas -> 1 reserva por sorteio
+    const contagem: Record<string, number> = {};
+    const N = 100;
+    for (let s = 0; s < N; s++) {
+      const r = sortearTimes(roster, 2, mulberry32(s + 1));
+      for (const res of r.reservas) contagem[res.id] = (contagem[res.id] ?? 0) + 1;
+    }
+    // Todos devem sentar ao menos uma vez — o mais forte não pode ser sempre a reserva.
+    for (const j of roster) {
+      expect(contagem[j.id] ?? 0).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe("notaGeral", () => {

@@ -3,7 +3,7 @@ import { z } from "zod";
 const nota = z.number().int().min(1).max(5);
 
 export const playerInput = z.object({
-  nome: z.string().trim().min(1, "Nome é obrigatório"),
+  nome: z.string().trim().min(1, "Nome é obrigatório").max(80, "Nome muito longo"),
   ataque: nota,
   levantamento: nota,
   recepcao: nota,

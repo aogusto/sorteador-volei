@@ -21,4 +21,9 @@ describe("playerInput", () => {
     const r = playerInput.safeParse({ nome: "  ", ataque: 3, levantamento: 3, recepcao: 4 });
     expect(r.success).toBe(false);
   });
+
+  it("rejeita nome longo demais", () => {
+    const r = playerInput.safeParse({ nome: "a".repeat(81), ataque: 3, levantamento: 3, recepcao: 4 });
+    expect(r.success).toBe(false);
+  });
 });
